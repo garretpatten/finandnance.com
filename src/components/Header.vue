@@ -209,11 +209,14 @@ watch(isDesktopViewport, (isDesktop) => {
 });
 
 /* Nav entries derive from the route table so labels and paths cannot
-   drift from src/router/index.js. */
-const navRoutes = appRoutes.map(({ path, meta }) => ({
-  path,
-  name: meta.title,
-}));
+   drift from src/router/index.js. Only static paths are nav-eligible —
+   the catch-all redirect has no page of its own to link to. */
+const navRoutes = appRoutes
+  .filter((route) => !route.path.includes(':'))
+  .map(({ path, meta }) => ({
+    path,
+    name: meta.title,
+  }));
 
 const desktopRouteClasses =
   'text-lg font-medium text-gray-100 transition-colors duration-[230ms] hover:text-cobalt-400';

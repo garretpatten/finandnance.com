@@ -33,6 +33,14 @@ export const routes = [
         'Browse the Fin and Nance chapter books — wholesome stories that teach saving, borrowing, bartering, and inflation.',
     },
   },
+  {
+    /* Cloudflare serves index.html for every path, so unknown URLs reach
+       the SPA; redirect them to Home instead of rendering an empty
+       <main>. Nav links must skip this entry (see Header.vue). */
+    path: '/:pathMatch(.*)*',
+    name: 'Not Found',
+    redirect: '/',
+  },
 ];
 
 const router = createRouter({

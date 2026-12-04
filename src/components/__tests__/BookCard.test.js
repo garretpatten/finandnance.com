@@ -74,4 +74,29 @@ describe('BookCard', () => {
     expect(wrapper.find('a').exists()).toBe(false);
     expect(wrapper.text()).toContain('Coming Soon!');
   });
+
+  it('styles the Money Management placeholder with the butter cover', () => {
+    const wrapper = mountWithRouter({ ...baseBook, topic: 'Money Management' });
+
+    const placeholder = wrapper.find('.overflow-hidden');
+    expect(placeholder.classes()).toEqual(
+      expect.arrayContaining(['bg-butter-900/60', 'text-butter-100', 'border-butter-700']),
+    );
+  });
+
+  it('styles an unknown topic with the neutral placeholder', () => {
+    const wrapper = mountWithRouter({ ...baseBook, topic: 'Bartering' });
+
+    const placeholder = wrapper.find('.overflow-hidden');
+    expect(placeholder.classes()).toEqual(
+      expect.arrayContaining(['bg-gray-800', 'text-gray-100', 'border-gray-700']),
+    );
+  });
+
+  it('renders no call to action for an available book without a buy link', () => {
+    const wrapper = mountWithRouter({ ...baseBook, status: 'available' });
+
+    expect(wrapper.find('a').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('Coming Soon!');
+  });
 });

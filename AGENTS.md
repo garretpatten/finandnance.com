@@ -39,9 +39,9 @@ npm install
 npm run dev      # local dev server
 npm run build    # production build → dist/
 npm run preview  # preview production build
-npm test         # unit tests (Vitest, single run)
+npm test         # full local gate: unit tests, production build, a11y audit
 npm run test:unit:watch     # unit tests in watch mode
-npm run test:unit:coverage  # unit tests with V8 coverage
+npm run test:unit:coverage  # unit tests with V8 coverage + thresholds
 npm run test:a11y           # axe-core/Playwright accessibility audit
 ```
 

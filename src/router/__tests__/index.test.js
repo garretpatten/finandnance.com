@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import router from '../index';
 
 const allPaths = ['/', '/about', '/books'];
@@ -7,7 +7,19 @@ describe('router', () => {
   it('maps every route to an existing name', () => {
     const names = router.getRoutes().map((route) => route.name);
 
-    expect(names).toEqual(['Home', 'About the Author', 'Books']);
+    expect(names).toEqual(['Home', 'About the Author', 'Books', 'Not Found']);
+  });
+
+  it('redirects unknown paths to the home route', async () => {
+    /* jsdom does not implement window.scrollTo; stub the call the real
+       scrollBehavior triggers on navigation. */
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+
+    await router.push('/does-not-exist');
+    scrollTo.mockRestore();
+
+    expect(router.currentRoute.value.path).toBe('/');
+    expect(router.currentRoute.value.name).toBe('Home');
   });
 
   it('resolves each document path', () => {
@@ -29,7 +41,12 @@ describe('router', () => {
   });
 
   it('lazy views resolve to the eagerly imported modules', () => {
-    const components = router.getRoutes().map((route) => route.components.default);
+    /* The catch-all redirect renders nothing; only page records carry
+       components. */
+    const components = router
+      .getRoutes()
+      .filter((route) => route.components)
+      .map((route) => route.components.default);
 
     for (const component of components) {
       expect(component).toBeTypeOf('object');

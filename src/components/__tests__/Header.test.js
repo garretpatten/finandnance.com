@@ -1,10 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import Header from '../Header.vue';
+
+enableAutoUnmount(afterEach);
 
 const buildRouter = () =>
   createRouter({
@@ -25,6 +28,19 @@ const mountHeader = async (initialPath = '/') => {
     global: { plugins: [router, createPinia()] },
   });
   return { wrapper, router };
+};
+
+/* jsdom only moves document.activeElement for elements attached to the
+   document, so focus-trap assertions must mount into the body. */
+const mountAttachedHeader = async () => {
+  const router = buildRouter();
+  await router.push('/');
+  await router.isReady();
+
+  return mount(Header, {
+    global: { plugins: [router, createPinia()] },
+    attachTo: document.body,
+  });
 };
 
 describe('Header', () => {
@@ -55,6 +71,14 @@ describe('Header', () => {
     expect(emailLink.attributes('title')).toBe('Email the author');
     expect(emailLink.attributes('target')).toBeUndefined();
     expect(emailLink.attributes('rel')).toBeUndefined();
+
+    /* Nav links derive from the route table; the named set must stay
+       exact so non-page routes (the catch-all redirect) never leak in. */
+    const navLinkNames = nav
+      .findAll('a')
+      .map((link) => link.text().trim())
+      .filter((text) => text.length > 0);
+    expect(navLinkNames).toEqual(['Home', 'About the Author', 'Books']);
   });
 
   it('marks the active desktop link with aria-current', async () => {
@@ -146,20 +170,66 @@ describe('Header', () => {
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
   });
 
-  it('traps Tab focus inside the mobile menu', async () => {
+  it('ignores non-Tab keys inside the mobile menu', async () => {
     const { wrapper } = await mountHeader();
 
     await wrapper.find('button[aria-label="Open menu"]').trigger('click');
     const dialog = wrapper.find('[role="dialog"]');
-    const focusables = dialog.element.querySelectorAll('a[href], button:not([disabled])');
+
+    await dialog.trigger('keydown', { key: 'Enter' });
+
+    expect(dialog.exists()).toBe(true);
+    expect(document.body.style.overflow).toBe('hidden');
+  });
+
+  it('restores body scroll when unmounted with the menu open', async () => {
+    const { wrapper } = await mountHeader();
+
+    await wrapper.find('button[aria-label="Open menu"]').trigger('click');
+    expect(document.body.style.overflow).toBe('hidden');
+
+    wrapper.unmount();
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('wraps Tab focus from the last link to the close button', async () => {
+    const wrapper = await mountAttachedHeader();
+
+    await wrapper.find('button[aria-label="Open menu"]').trigger('click');
+    /* The open watcher focuses the close button after a tick; wait for
+       it so it cannot steal focus back mid-test. */
+    await nextTick();
+    await nextTick();
+
+    const dialog = wrapper.find('[role="dialog"]');
+    const focusables = [...dialog.element.querySelectorAll('a[href], button:not([disabled])')];
+    const first = focusables[0];
     const last = focusables[focusables.length - 1];
+
+    expect(document.activeElement).toBe(first);
+
     last.focus();
+    await dialog.trigger('keydown', { key: 'Tab', shiftKey: false });
 
-    await dialog.trigger('keydown', {
-      key: 'Tab',
-      shiftKey: false,
-    });
+    expect(document.activeElement).toBe(first);
+  });
 
-    expect(document.activeElement).not.toBe(last);
+  it('wraps Shift+Tab focus from the close button to the last link', async () => {
+    const wrapper = await mountAttachedHeader();
+
+    await wrapper.find('button[aria-label="Open menu"]').trigger('click');
+    await nextTick();
+    await nextTick();
+
+    const dialog = wrapper.find('[role="dialog"]');
+    const focusables = [...dialog.element.querySelectorAll('a[href], button:not([disabled])')];
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+
+    expect(document.activeElement).toBe(first);
+
+    await dialog.trigger('keydown', { key: 'Tab', shiftKey: true });
+
+    expect(document.activeElement).toBe(last);
   });
 });

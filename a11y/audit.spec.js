@@ -45,6 +45,37 @@ test.describe('interactive states', () => {
     await page.assertAxeClean('mobile-menu:open');
   });
 
+  test('mobile menu wraps Tab focus from the last link to the close button', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const menu = page.getByRole('dialog', { name: 'Mobile navigation' });
+    const close = menu.getByRole('button', { name: 'Close menu' });
+    // Focus lands on the close button when the menu opens; wait for it
+    // so the wrap assertions below are deterministic.
+    await expect(close).toBeFocused();
+
+    const last = menu.locator('a').last();
+    await last.focus();
+    await expect(last).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(close).toBeFocused();
+  });
+
+  test('mobile menu wraps Shift+Tab focus from the close button to the last link', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const menu = page.getByRole('dialog', { name: 'Mobile navigation' });
+    const close = menu.getByRole('button', { name: 'Close menu' });
+    await expect(close).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(menu.locator('a').last()).toBeFocused();
+  });
+
   test('focus stays on the activated nav link after navigation', async ({ page }) => {
     const isMobile = test.info().project.name.startsWith('mobile');
     await page.goto('/');
